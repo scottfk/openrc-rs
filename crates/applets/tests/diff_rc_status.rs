@@ -174,6 +174,14 @@ fn st_nocrash(r: &Path) {
     }
 }
 
+/// A pidfile that can't be read (EACCES, unprivileged: another user's
+/// /proc/1/environ): since 0.64.2, `-c` doesn't count it as crashed.
+fn st_eacces(r: &Path) {
+    st_nocrash(r);
+    let f = r.join("run/daemons/crashy/001");
+    fs::write(&f, "exec=/usr/bin/crashy\nargv_0=/usr/bin/crashy\npidfile=/proc/1/environ\n").unwrap();
+}
+
 fn ns() -> Ns {
     let mut ns = system_ns();
     ns.binds.push(("$ROOT/rc.conf".into(), "/etc/rc.conf".into()));
@@ -271,6 +279,8 @@ fn rc_status_modes() {
     }
     cases.extend([
         st(st_nocrash, &["-c"]),
+        st(st_eacces, &["-c"]),
+        st(st_eacces, &[]),
         st(st_no_softlevel, &["-r"]),
         st(st_softlevel_extra, &["-r"]),
         st(st_uptimes, &["-s"]),

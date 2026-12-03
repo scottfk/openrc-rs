@@ -4,7 +4,8 @@ A drop-in port/reimplementation of openrc in rust.  Currently just something fun
 
 ## Goals
 
-- **Drop-in compatible with OpenRC 0.64.1:** same command-line behavior,
+- **Drop-in compatible with OpenRC 0.64.4,** as Gentoo's
+  `sys-apps/openrc-0.64.4` builds it ([tools/GENTOO_EBUILD](tools/GENTOO_EBUILD)): same command-line behavior,
   output, exit codes, on-disk state (`/run/openrc`), init-script interface,
   and C ABI (`libeinfo.so.1`, later `librc.so.1`). Upstream quirks are
   reproduced on purpose and listed in [QUIRKS.md](QUIRKS.md). Improvements
@@ -91,6 +92,18 @@ respawn_delay=1
 Once swapped in, C OpenRC's own `openrc`, `openrc-run`, `rc-status` and so on
 load our `libeinfo.so.1`, so the whole boot exercises it.
 
+## Gentoo updates
+
+The C reference follows Gentoo's `sys-apps/openrc` on hydra (its release,
+patches and flags), recorded in [tools/GENTOO_EBUILD](tools/GENTOO_EBUILD).
+
+- [x] `sys-apps/openrc-0.64.4` (from 0.64.1; no Gentoo patches): services
+  outside `/etc/init.d` may go in `boot`; `openrc-shutdown -f`/`--force`
+  (hard reboot) and no longer creating openrc-init's FIFO; `rc-environ`'s
+  new quoting and its warning for unset variables; `rc-status -c` ignoring
+  unreadable pidfiles; `RC_DEFAULTLEVEL` from `rc_default_runlevel`;
+  `RC_REBOOT` kept in the environment. New upstream bugs are in QUIRKS.md.
+
 ## Roadmap
 
 1. **Leaf utilities** (in progress)
@@ -130,8 +143,8 @@ load our `libeinfo.so.1`, so the whole boot exercises it.
    - [x] PAM: sessions in `start-stop-daemon`/`supervise-daemon`, `openrc-user`, `pam_openrc.so` (`make PAM=yes`)
    - [x] a live Gentoo ebuild, rehearsed in the VM with a desktop's USE flags ([contrib/gentoo](contrib/gentoo/README.md))
 
-Every program in OpenRC 0.64.1's install set is ported, and the whole of it
-has been tested in a VM: differential tests against the C build, boots and
+Every program in OpenRC 0.64.4's install set is ported. The whole of it
+was tested in a VM at 0.64.1: differential tests against the C build, boots and
 shutdowns under both sysvinit and openrc-init, and the Gentoo ebuild
 ([contrib/gentoo](contrib/gentoo/README.md)), including rolling back to C.
 I am now eating my own dogfood, running this on my daily driver. Treat installing it over

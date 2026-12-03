@@ -3,18 +3,19 @@
 # 20261110 - Created by Claude (claude.ai, Anthropic) - scottfk
 # 20261111 - Build with OPENRC_NAME=OpenRC-rs so banners and --version show the port - Claude - scottfk
 # 20261115 - Fetch from GitHub; the repo moved off Codeberg - Claude - scottfk
+# 20261203 - OpenRC 0.64.4, as Gentoo's sys-apps/openrc-0.64.4 (same packaging, no patches) - Claude - scottfk
 
-# OpenRC 0.64.1 with its programs and libraries from openrc-rs (a
+# OpenRC 0.64.4 with its programs and libraries from openrc-rs (a
 # strict-compatibility Rust port, built live from git).  Upstream's
 # release supplies everything else (service scripts, configuration,
-# man pages), built and installed as sys-apps/openrc-0.64.1 does; then
+# man pages), built and installed as sys-apps/openrc-0.64.4 does; then
 # openrc-rs's `make install` replaces every program and library, with
 # the same paths.  Pin the release with a package.mask of
-# >sys-apps/openrc-0.64.1_p9999: openrc-rs ports exactly 0.64.1.
+# >sys-apps/openrc-0.64.4_p9999: openrc-rs ports exactly 0.64.4.
 
 EAPI=8
 
-OPENRC_PV="0.64.1"
+OPENRC_PV="0.64.4"
 # openrc-rs's Cargo.lock: update together.
 CRATES="libc@0.2.191"
 RUST_MIN_VER="1.88.0"

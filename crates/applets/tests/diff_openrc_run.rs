@@ -78,6 +78,16 @@ fn rr_env(r: &Path) {
     fs::write(r.join("profile.env"), "export PROFVAR='p'\n").unwrap();
 }
 
+/// RC_DEFAULTLEVEL without krunlevel: since 0.64.2 it's rc_default_runlevel
+/// (or "default"), not the current runlevel.
+fn rr_env_deflevel(r: &Path) {
+    rr_with(r, "rc_default_runlevel=\"nonetwork\"\n", true);
+}
+fn rr_env_softlevel(r: &Path) {
+    rr_with(r, "", true);
+    fs::write(r.join("run/softlevel"), "nonetwork").unwrap();
+}
+
 fn ns() -> Ns {
     let mut ns = system_ns();
     ns.binds.push(("$ROOT/rc.conf".into(), "/etc/rc.conf".into()));
@@ -152,6 +162,14 @@ fn openrc_run_args() {
             .env("KEEP", "1")
             .env("DROP", "2"),
         Case::new("openrc-run", &["/etc/init.d/alpha", "mycmd"]).sandbox(rr_fake).ns(ns()).env("TERM", "dumb"),
+        // Since 0.64.2, RC_REBOOT is kept.
+        Case::new("openrc-run", &["/etc/init.d/alpha", "mycmd"])
+            .sandbox(rr_fake)
+            .ns(ns())
+            .env("TERM", "dumb")
+            .env("RC_REBOOT", "YES"),
+        Case::new("openrc-run", &["/etc/init.d/alpha", "mycmd"]).sandbox(rr_env_deflevel).ns(ns()).env("TERM", "dumb"),
+        Case::new("openrc-run", &["/etc/init.d/alpha", "mycmd"]).sandbox(rr_env_softlevel).ns(ns()).env("TERM", "dumb"),
         rr(rr_fake, "alpha", &["-U", "mycmd"]).env("HOME", "/"),
         rr(rr_fake, "alpha", &["-U", "mycmd"]),
         // User mode with its directories: cwd is $HOME, which must be set.

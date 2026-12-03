@@ -1,4 +1,4 @@
-/* Exports of libeinfo.so.1, matching upstream 0.64.1 exactly (unversioned:
+/* Exports of libeinfo.so.1, matching upstream 0.64.4 exactly (unversioned:
  * upstream's einfo.map is only a meson link_depends and never applied). */
 {
 global:

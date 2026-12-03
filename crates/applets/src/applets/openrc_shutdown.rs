@@ -18,6 +18,7 @@ const GETOPTSTRING: &str = concat!("cdDfFHKpRrsw", getoptstring_common!());
 const LONGOPTS: &[LongOpt] = &[
     LongOpt::new("cancel", HasArg::No, b'c'),
     LongOpt::new("no-write", HasArg::No, b'd'),
+    LongOpt::new("force", HasArg::No, b'f'),
     LongOpt::new("dry-run", HasArg::No, b'D'),
     LongOpt::new("halt", HasArg::No, b'H'),
     LongOpt::new("kexec", HasArg::No, b'K'),
@@ -27,10 +28,14 @@ const LONGOPTS: &[LongOpt] = &[
     LongOpt::new("single", HasArg::No, b's'),
     LongOpt::new("write-only", HasArg::No, b'w'),
 ];
+/// QUIRK: upstream's "force the shutdown" lacks its comma, so it runs into
+/// the next string and every later option gets the following option's
+/// help.  The list is one short, so usage() reads past its end for the
+/// last common option (--user) and crashes: see `Usage::usage`.
 const LONGOPTS_HELP: &[&str] = &[
     "cancel a pending shutdown",
     "do not write wtmp record",
-    "print actions instead of executing them",
+    concat!("force the shutdown", "print actions instead of executing them"),
     "halt the system",
     "reboot the system using kexec",
     "power off the system",
@@ -89,18 +94,21 @@ fn send_cmd(w: &Want, cmd: &[u8]) {
     if w.wtmp && (w.halt || w.kexec || w.reboot || w.poweroff) {
         sys::log_wtmp(b"shutdown", b"~~", 0, RUN_LVL, b"~~");
     }
-    // fopen(RC_INIT_FIFO, "w"): a regular file if there's no FIFO.
-    match std::fs::File::create(openrc_compat::bytes::as_path(&init_fifo())) {
-        Ok(mut f) => {
-            use std::io::Write;
-            if f.write_all(cmd).is_err() {
-                stdio::out(b"Error writing to init fifo\n");
-            }
+    // do_fopenat(AT_FDCWD, RC_INIT_FIFO, O_WRONLY): no O_CREAT (since
+    // 0.64.4), and no O_TRUNC, so a regular file there is overwritten
+    // from its start, keeping any longer tail.
+    let fifo = init_fifo();
+    match sys::open_raw(&fifo, sys::libc::O_WRONLY, 0o666) {
+        Ok(fd) => {
+            // fwrite() only buffers a command this short, so its "Error
+            // writing to init fifo" never shows; fclose() writes it, and
+            // its result is ignored.
+            sys::write_all(fd, cmd);
+            sys::close_raw(fd);
         }
+        // QUIRK: the message has no newline.
         Err(e) => {
-            // perror("fopen")
-            let e = sys::Errno(e.raw_os_error().unwrap_or(0));
-            stdio::err(&bcat!("fopen: ", e.strerror(), "\n"));
+            stdio::err(&bcat!("fopen: '", fifo, "': ", e.strerror()));
         }
     }
 }
@@ -247,7 +255,7 @@ pub fn main(_applet: &[u8], args: Vec<Vec<u8>>) -> i32 {
     let longopts = usage.all_longopts();
     let argc = args.len();
     let mut w = Want { wtmp: true, ..Default::default() };
-    let (mut cancel, mut reexec, mut single, mut wtmp_only) = (false, false, false, false);
+    let (mut cancel, mut reexec, mut single, mut wtmp_only, mut force) = (false, false, false, false, false);
     let mut state: &str = "";
     let mut cmd_count = 0;
     let mut g = Getopt::new(args.clone(), GETOPTSTRING);
@@ -258,6 +266,7 @@ pub fn main(_applet: &[u8], args: Vec<Vec<u8>>) -> i32 {
                 cmd_count += 1;
             }
             b'd' => w.wtmp = false,
+            b'f' => force = true,
             b'D' => DRYRUN.store(true, SeqCst),
             b'H' => {
                 w.halt = true;
@@ -402,7 +411,11 @@ pub fn main(_applet: &[u8], args: Vec<Vec<u8>>) -> i32 {
             send_cmd(&w, b"poweroff");
         }
     } else if w.reboot {
-        if sysvinit {
+        if force {
+            // Hard reboot: no wtmp record and no sync.  QUIRK: --dry-run
+            // doesn't stop it, and a failure is ignored.
+            let _ = sys::reboot(libc::RB_AUTOBOOT);
+        } else if sysvinit {
             sysvinit_runlevel(b'6');
         } else {
             send_cmd(&w, b"reboot");
