@@ -70,8 +70,8 @@ impl Usage {
         }
         out.extend_from_slice(format!("\n\nOptions: [ {} ]\n", self.getoptstring).as_bytes());
 
-        let help = self.longopts_help.iter().chain(LONGOPTS_HELP_COMMON);
-        for (opt, help) in self.all_longopts().iter().zip(help) {
+        let mut help = self.longopts_help.iter().chain(LONGOPTS_HELP_COMMON);
+        for opt in &self.all_longopts() {
             // isprint(val) in the C locale, on the whole int: long-only
             // options (seedrng's 0x101...) get no short form.
             let short = match opt.val {
@@ -84,6 +84,16 @@ impl Usage {
                 HasArg::Optional => 2,
             }];
             let head = format!("  {short:>3} --{} {has_arg}", opt.name);
+            let Some(help) = help.next() else {
+                // QUIRK: a help list shorter than the options (0.64.4's
+                // openrc-shutdown) makes C read past its end; there, the
+                // next object's first word isn't a valid pointer, so
+                // xstrdup() crashes.  What was printed so far stays in
+                // stdout's buffer, except the lines a terminal flushed.
+                stdio::out(&out);
+                stdio::out(head.as_bytes());
+                segfault_unflushed();
+            };
             let mut len = head.len() as i32;
             out.extend_from_slice(head.as_bytes());
             for token in help.split('\n') {
@@ -117,6 +127,15 @@ impl Usage {
             _ => self.usage(1),
         }
     }
+}
+
+/// Die of SIGSEGV, as C does on a bad pointer, without flushing stdout.
+pub fn segfault_unflushed() -> ! {
+    use openrc_compat::sys;
+    // (Rust's runtime catches SIGSEGV, so drop its handler.)
+    sys::default_signals(&[sys::libc::SIGSEGV]);
+    let _ = sys::kill(sys::getpid(), sys::libc::SIGSEGV);
+    sys::exit_immediately(139)
 }
 
 /// `set_quiet_options()`: the first -q quiets einfo, the second eerror too.
@@ -251,6 +270,7 @@ const ENV_ALLOWLIST: &[&str] = &[
     "RC_DEBUG",
     "RC_NODEPS",
     "RC_USER_SERVICES",
+    "RC_REBOOT",
     "RC_SVCDIR",
     "RC_PATH",
     "LANG",
@@ -393,7 +413,13 @@ pub fn env_config() {
             _ => None,
         }
     });
-    env::set("RC_DEFAULTLEVEL", &deflevel.unwrap_or_else(default_runlevel));
+    // Since 0.64.2 the fallback is rc_default_runlevel (or "default"),
+    // not the current runlevel.
+    let deflevel = deflevel.unwrap_or_else(|| match rc::conf::rc_conf_value("rc_default_runlevel") {
+        Some(e) if !e.is_empty() => e,
+        _ => b"default".to_vec(),
+    });
+    env::set("RC_DEFAULTLEVEL", &deflevel);
 
     if let Some(sys) = rc::rc_sys() {
         env::set("RC_SYS", sys.as_bytes());

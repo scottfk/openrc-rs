@@ -11,7 +11,7 @@
 //! `vsnprintf` before calling in.  `None` stands for a NULL format, which
 //! most functions treat as "print nothing".
 //!
-//! Behavior, including upstream quirks, follows 0.64.1 exactly; quirks are
+//! Behavior, including upstream quirks, follows 0.64.4 exactly; quirks are
 //! marked `QUIRK` and listed in `QUIRKS.md`.  Return values are the byte
 //! counts the C functions return.
 

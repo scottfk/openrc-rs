@@ -60,17 +60,17 @@ fn set_environment(service: &[u8], vars: &[Vec<u8>]) -> i32 {
         }
         if var.get(name_len) == Some(&b'=') {
             let _ = state::rc_service_putenv(service, var);
-        } else {
-            // (C passes getenv()'s NULL to fputs() for an unset variable,
-            // and crashes after creating the file; we leave it empty.)
-            let value = env::get_bytes(var).unwrap_or_default();
+        } else if let Some(value) = env::get_bytes(var) {
             rc::service::rc_service_setenv(service, var, &value);
+        } else {
+            ewarn(Some(&bcat!("'", var, "' is not in the environment, skipping")));
         }
     }
     0
 }
 
-/// `escape_variable()`: `$'...'` quoting.
+/// `escape_variable()`: `$'...'` quoting, with `\xNN` for what isn't
+/// printable.
 fn escape_variable(value: &[u8], out: &mut Vec<u8>) {
     out.extend_from_slice(b"$'");
     for &ch in value {
@@ -85,8 +85,16 @@ fn escape_variable(value: &[u8], out: &mut Vec<u8>) {
             // \e is non-standard.
             0x1b => b'e',
             b'"' | b'\'' | b'\\' => ch,
-            _ => {
+            // isprint() in the C locale.
+            0x20..=0x7e => {
                 out.push(ch);
+                continue;
+            }
+            // QUIRK: "\\x%hhx" has no fixed width, so a byte below 0x10
+            // followed by a hex digit reads back as one byte: 0x01 then
+            // `a` is printed `\x1a`, which the shell reads as 0x1a.
+            _ => {
+                out.extend_from_slice(format!("\\x{ch:x}").as_bytes());
                 continue;
             }
         };
@@ -95,11 +103,14 @@ fn escape_variable(value: &[u8], out: &mut Vec<u8>) {
     out.push(b'\'');
 }
 
+/// `print_only()`: printable, without backslashes.
+fn print_only(value: &[u8]) -> bool {
+    value.iter().all(|&c| (0x20..=0x7e).contains(&c) && c != b'\\')
+}
+
 /// `print_environment()`: every re-exported variable of `services` (by
 /// default, those started).
 fn print_environment(services: Option<Vec<Vec<u8>>>, escape: bool, export: bool, sep: u8) -> i32 {
-    // From POSIX.2024 Shell Command Language 2.2, excluding `=`.
-    const SPECIAL: &[u8] = b"|&;<>()$`\\\"' \t\n*?[]^-!#~%{},";
     let tree = rc_deptree_load_updating(0, None);
     let services = services.unwrap_or_else(|| state::rc_services_in_state(flags::STARTED));
     let mut ret = 0;
@@ -125,10 +136,14 @@ fn print_environment(services: Option<Vec<Vec<u8>>>, escape: bool, export: bool,
                 out.extend_from_slice(b"export ");
             }
             out.extend_from_slice(&bcat!(name, "="));
-            if escape && value.iter().any(|b| SPECIAL.contains(b)) {
+            if !escape {
+                out.extend_from_slice(value);
+            } else if !print_only(value) {
                 escape_variable(value, &mut out);
             } else {
-                out.extend_from_slice(value);
+                // QUIRK: a single quote doesn't count against
+                // print_only(), so `it's` is printed `'it's'`, unbalanced.
+                out.extend_from_slice(&bcat!("'", value, "'"));
             }
             out.push(sep);
             stdio::out(&out);

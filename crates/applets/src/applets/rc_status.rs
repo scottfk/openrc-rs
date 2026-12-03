@@ -311,7 +311,9 @@ pub fn main(applet: &[u8], args: Vec<Vec<u8>>) -> i32 {
             b'c' => {
                 let mut retval = 1;
                 for svc in state::rc_services_in_state(flags::STARTED) {
-                    if rc::daemon::rc_service_daemons_crashed(&svc) {
+                    // (No errno reset first, unlike the listing: a stale
+                    // EACCES hides a crash, as in C.)
+                    if rc::daemon::rc_service_daemons_crashed(&svc) && sys::Errno::last().0 != sys::libc::EACCES {
                         stdio::out(&bcat!(openrc_compat::bytes::c_str_prefix(&svc), "\n"));
                         retval = 0;
                     }

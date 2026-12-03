@@ -17,7 +17,7 @@ use openrc_compat::bytes::basename_c;
 use openrc_compat::exec::{ExecArgs, Redirect, do_exec, rc_waitpid};
 use openrc_compat::sys::{self, at, libc};
 
-use crate::dirs::{rc_is_user, rc_runleveldir, rc_scriptdirfds, rc_scriptdirs};
+use crate::dirs::{rc_runleveldir, rc_scriptdirfds, rc_scriptdirs};
 use crate::svcdir::{RcDir, rc_dirfd_raw, rc_svcdir};
 
 /// `RC_SERVICE` flags, with C's values.
@@ -557,32 +557,11 @@ pub fn rc_service_add(runlevel: &[u8], service: &[u8]) -> Result<(), i32> {
     if rc_service_in_runlevel(service, runlevel) {
         return Err(libc::EEXIST);
     }
-    let init = rc_service_resolve(service);
-    let initdir = format!("{}/init.d", crate::paths::SYSCONFDIR).into_bytes();
-    let mut target = init.clone();
-
-    // Only things in /etc/init.d may go in the boot runlevel (not
-    // applicable to user services).
-    if !rc_is_user() && runlevel == RC_LEVEL_BOOT {
-        // realpath(dirname(init)); C's dirname(NULL) is ".".
-        let dir = match &init {
-            Some(i) => match i.iter().rposition(|&b| b == b'/') {
-                Some(0) => b"/".to_vec(),
-                Some(p) => i[..p].to_vec(),
-                None => b".".to_vec(),
-            },
-            None => b".".to_vec(),
-        };
-        let Some(path) = sys::realpath(&dir) else { return Err(sys::Errno::last().0) };
-        if path != initdir {
-            return Err(libc::EPERM);
-        }
-        target = Some(bcat!(initdir, "/", service));
-    }
-
+    // Since 0.64.2 any service may go in the boot runlevel, wherever its
+    // script lives: the symlink points at the resolved script.
     // Deviation: C dereferences NULL here for a service that can't be
     // resolved (callers check rc_service_exists first).
-    let Some(target) = target else { return Err(libc::ENOENT) };
+    let Some(target) = rc_service_resolve(service) else { return Err(libc::ENOENT) };
     // We shouldn't add any temporary script to a runlevel.
     if target.starts_with(&rc_svcdir()) {
         return Err(libc::ENOENT);

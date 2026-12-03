@@ -61,7 +61,7 @@ fn rc_abort() {
 fn env_system(r: &Path) {
     system(r);
     let initd = r.join("init.d");
-    script(&initd.join("exp"), "depend() {\n\treexport FOO SPECIAL TABS EMPTY NUL MISSING\n}");
+    script(&initd.join("exp"), "depend() {\n\treexport FOO SPECIAL TABS EMPTY NUL MISSING BYTES BSLASH\n}");
     script(&initd.join("exp2"), "depend() {\n\treexport FOOBAR QUOTE\n}");
     script(&initd.join("starter"), "depend() {\n\treexport FOO FOOBAR XX\n}");
     script(&initd.join("plain"), "");
@@ -79,10 +79,16 @@ fn env_system(r: &Path) {
         ("TABS", b"\t\n\r\x07\x08\x0b\x0c\x1b|x=y"),
         ("EMPTY", b""),
         ("NUL", b"ab\0c d"),
+        // Since 0.64.2: \xNN for what isn't printable (QUIRK: no fixed
+        // width, so 0x01 then `a` reads back as 0x1a), and a backslash
+        // alone is enough for $'...'.
+        ("BYTES", b"\x01a\x7f\xff\x80 z"),
+        ("BSLASH", b"back\\slash"),
     ] {
         fs::write(env.join("exp").join(name), value).unwrap();
     }
     fs::write(env.join("exp2/FOOBAR"), "1=2").unwrap();
+    // QUIRK: printed 'it's', unbalanced.
     fs::write(env.join("exp2/QUOTE"), "it's").unwrap();
     fs::create_dir_all(r.join("runlevels/custom")).unwrap();
     for s in ["exp2", "plain", "exp"] {
@@ -133,6 +139,9 @@ fn rc_environ_set() {
         set(&["starter", "FOO=bar", "FOOBAR=x=y", "XX=", "NOPE=1"]),
         // From our environment.
         set(&["starter", "FOO", "XX"]).env("FOO", "from env").env("XX", "e"),
+        // Since 0.64.2, an unset one is skipped with a warning; an empty
+        // one is saved.
+        set(&["starter", "FOO", "FOOBAR"]).env("FOOBAR", ""),
         // QUIRK: a name matches any re-export it's a prefix of.
         set(&["starter", "FO=short", "F"]).env("F", "f"),
         set(&["starter", "=all"]),

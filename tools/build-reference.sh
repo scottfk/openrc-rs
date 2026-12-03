@@ -4,11 +4,17 @@
 # 20261106 - Created by Claude (claude.ai, Anthropic) - scottfk
 # 20261106 - Stop git describe finding the enclosing openrc-rs repo (bad --version) - Claude - scottfk
 # 20261110 - Also build a -Dpam=true variant in build-pam/ (Gentoo's USE=pam) - Claude - scottfk
+# 20261203 - Reference is Gentoo's sys-apps/openrc-0.64.4 (tools/GENTOO_EBUILD): tag 0.64.4, no patches - Claude - scottfk
 #
 # Usage: tools/build-reference.sh
 #   OPENRC_SRC   local upstream git checkout to export the tag from
 #                (default: clone https://github.com/OpenRC/openrc.git)
 #   OPENRC_TAG   tag to build (default: contents of tools/REFERENCE_TAG)
+#
+# The reference mirrors the Gentoo ebuild named in tools/GENTOO_EBUILD.
+# sys-apps/openrc-0.64.4 builds the 0.64.4 release tarball (identical to
+# the git tag) with no PATCHES; the flags below cover what the port needs
+# of its configure options (PAM in the second build).
 #
 # Output: target/reference/<tag>/build/  (binaries run from the build dir,
 # which meson rpaths to the in-tree librc/libeinfo, so nothing is installed),

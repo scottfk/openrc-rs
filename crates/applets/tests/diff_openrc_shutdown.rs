@@ -95,6 +95,8 @@ macro_rules! prelude {
             // (glibc's updwtmp() and pututxline() don't create them.)
             "touch /var/log/wtmp /run/utmp\n",
             "BIN=\"$0\"\n",
+            // bash names $0 when it reports a crash; the same in both runs.
+            "BASH_ARGV0=prelude\n",
             "osd() { (exec -a openrc-shutdown \"$BIN\" \"$@\" < \"${OSD_STDIN:-/dev/stdin}\"); echo \"[osd $*: $?]\"; }\n",
             // A reader on openrc-init's FIFO, and on sysvinit's.
             "initfifo() { mkfifo /run/openrc/init.ctl; cat /run/openrc/init.ctl > /run/init.got & }\n",
@@ -142,7 +144,13 @@ fn shutdown_options() {
     }
     let p = prelude!();
     let mut cases = vec![
+        // QUIRK (0.64.4): usage() reads past the help list and crashes;
+        // on a terminal, the lines before --user are shown first.  Every
+        // usage error ends the same way.
         osd(p, &["-h"]),
+        osd(p, &["-h"]).pty(),
+        osd(p, &["-x"]).pty(),
+        osd(p, &["-f"]),
         osd(p, &["-V"]),
         osd(p, &[]),
         osd(p, &["-r", "-p", "now"]),
@@ -180,7 +188,18 @@ fn shutdown_now() {
         osd(prelude!("initfifo"), &["-s", "now"]),
         osd(prelude!("initfifo"), &["-R"]),
         osd(prelude!("initfifo"), &["-d", "-r", "now"]),
+        // Since 0.64.4 the FIFO isn't created: an error without a newline.
         osd(prelude!(), &["--reboot", "now"]).file("run/init.ctl"),
+        // A regular file there is written over, not truncated.
+        osd(prelude!("printf poweroff-and-more > /run/openrc/init.ctl"), &["-r", "now"]).file("run/init.ctl"),
+        // -f (0.64.2): a hard reboot(), which ends the case's PID
+        // namespace, with nothing sent and no wtmp record.  Only a reboot
+        // is forced.  QUIRK: --dry-run doesn't stop it.
+        osd(prelude!("initfifo"), &["-f", "-r", "now"]),
+        osd(prelude!("initctl"), &["--force", "--reboot", "now"]),
+        osd(prelude!("initfifo"), &["-D", "-f", "-r", "now"]),
+        osd(prelude!("initfifo"), &["-f", "-p", "now"]),
+        osd(prelude!("initctl"), &["-f", "-H", "now"]),
         osd(prelude!("rmdir /run/openrc 2>/dev/null; umount /run/openrc; rmdir /run/openrc"), &["-r", "now"]),
         osd(prelude!("initfifo"), &["-D", "-r", "now"]),
         osd(prelude!("initfifo"), &["-D", "-R"]),

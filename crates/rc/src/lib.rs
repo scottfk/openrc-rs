@@ -27,7 +27,7 @@ pub use sys::rc_sys;
 
 /// The upstream OpenRC release this port is compatible with.  Reported by
 /// `--version`, since scripts may compare against it.
-pub const VERSION: &str = "0.64.1";
+pub const VERSION: &str = "0.64.4";
 
 /// Distribution branding shown by `--version`, e.g. `Gentoo Linux`
 /// (upstream's `-Dbranding=`).  Set `OPENRC_BRANDING` at build time.

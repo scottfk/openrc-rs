@@ -1,6 +1,6 @@
 # Upstream quirks, kept on purpose
 
-openrc-rs reproduces OpenRC **0.64.1** exactly, including behavior that looks
+openrc-rs reproduces OpenRC **0.64.4** (as Gentoo's `sys-apps/openrc-0.64.4` builds it) exactly, including behavior that looks
 like a bug. Each item here is marked `QUIRK` in the source. Fixing one is a
 deliberate, separate change (ideally upstream as well), not something to slip
 into a port.
@@ -206,7 +206,9 @@ surprising and user-visible, **low** means it's cosmetic or near-impossible to h
 | low | Without a terminal on stdin, the broadcast header says `root@host (null)(date)`: the missing tty name is a NULL passed to `%s`. | `applets/openrc_shutdown.rs` (`broadcast`) |
 | low | The terminals that mustn't be opened (printers, tapes...) are recognized by the major number of `st_dev`, the filesystem holding the device node, instead of `st_rdev`, so none ever is. | `applets/openrc_shutdown.rs` (`file_isatty`) |
 | low | "you must be root" ends in a blank line (a `\n` inside an einfo message), as does the "Select one of ..." error. | `applets/openrc_shutdown.rs` (`main`) |
-| low | Without openrc-init's FIFO, the command is written to a plain file of that name (`/run/openrc/init.ctl`). | `applets/openrc_shutdown.rs` (`send_cmd`) |
+| **high** | `--dry-run` doesn't stop `--force`: `openrc-shutdown -D -f -r now` really reboots, at once, with no sync and no wtmp record. | `applets/openrc_shutdown.rs` (`main`) |
+| medium | `--help`, and every usage error (no command, no time, a bad time, an unknown option), crashes with SIGSEGV. The help text for the new `--force` lacks its comma, so it runs into the next option's text, every later option shows the following one's help, and the list ends one short: `usage()` reads past it for `--user`. On a terminal the lines before `--user` are shown; through a pipe nothing is. | `applets/openrc_shutdown.rs` (`LONGOPTS_HELP`), `shared.rs` (`Usage::usage`) |
+| low | When openrc-init's FIFO can't be opened, the error (`fopen: '/run/openrc/init.ctl': ...`) has no newline. A regular file at that path is written over from its start, not truncated. | `applets/openrc_shutdown.rs` (`send_cmd`) |
 
 ## openrc-init
 
@@ -228,6 +230,8 @@ surprising and user-visible, **low** means it's cosmetic or near-impossible to h
 |---|---|---|
 | low | A variable name matches any re-export it's a prefix of (`strncmp` over the name's length): `rc-environ svc FO=x` saves `FO` when `svc` re-exports `FOO`, and an empty name (`=x`) matches every re-export. | `applets/rc_environ.rs` (`set_environment`) |
 | low | The program never sets its name, so `-V` prints `(null) (OpenRC) ...`, and a variable that can't be read is reported as `(null): failed to read variable ...`. | `applets/rc_environ.rs` |
+| medium | A printable value with a single quote is printed in plain single quotes, unbalanced: `it's` comes out as `'it's'`, which a shell can't `eval`. | `applets/rc_environ.rs` (`print_environment`) |
+| low | Bytes that aren't printable are escaped as `\x%hhx`, without a fixed width, so one below 0x10 followed by a hex digit reads back wrong: 0x01 then `a` is printed `\x1a`, which the shell reads as the single byte 0x1a. | `applets/rc_environ.rs` (`escape_variable`) |
 
 ## PAM (`USE=pam`)
 
@@ -268,8 +272,8 @@ These are differences openrc-rs introduces. Each one should be invisible in prac
   pick between providers. We treat it as a runlevel named `(null)` (as
   glibc's `%s` formats it in the runlevel path), and `rc_deptree_order()`
   returns an empty list. C's own callers always pass a runlevel.
-- **`rc_service_add()` for a service that can't be resolved**, in a
-  runlevel other than `boot`: C dereferences NULL and crashes. We fail with
+- **`rc_service_add()` for a service that can't be resolved:** C
+  dereferences NULL and crashes. We fail with
   ENOENT. C's own callers check `rc_service_exists()` first.
 - **`service_started_daemon EXEC [INDEX]` with `RC_SVCNAME` unset:** C
   passes a NULL service to `basename_c()` and crashes; we exit 1 ("not
@@ -323,11 +327,8 @@ These are differences openrc-rs introduces. Each one should be invisible in prac
 - **libeinfo's `errno`:** its `yesno()` now sets `errno` the way C's does
   (ENOENT when unset, EINVAL when unrecognized), so programs that look at
   `errno` after an `e*v()` call see the same value.
-- **`rc-environ` on C's crashing paths:** saving a variable from an unset
-  environment variable (`rc-environ svc NAME` with `NAME` unset) makes C
-  pass NULL to `fputs()` after creating the file; we leave it empty. When
-  the deptree can't be loaded at all, C dereferences NULL; we see no
-  re-exports.
+- **`rc-environ` without a deptree:** when the deptree can't be loaded at
+  all, C dereferences NULL; we see no re-exports.
 - **`sysv-initctl` with an unknown runlevel** (anything but 0-6, S, Q, U
   in either case): C sends an uninitialized pointer as the command
   (undefined behavior); we send nothing.

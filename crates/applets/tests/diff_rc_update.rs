@@ -2,8 +2,7 @@
 //! fixture.  The sandbox tree is compared after each run, so the links
 //! add/del/stack make (or don't) are checked as well as the output.
 //!
-//! Error paths come from the fixture: an executable outside /etc/init.d
-//! (can't go in boot: EPERM), a script under the service directory
+//! Error paths come from the fixture: a script under the service directory
 //! (temporary: ENOENT), a service whose runlevel entry is a dangling link
 //! (symlink: EEXIST) and a runlevel entry that is a directory (unlink:
 //! EISDIR).  Permission errors can't be had: the tests run as (mapped)
@@ -161,6 +160,7 @@ fn rc_update_add_del() {
         &["add", "/etc/init.d/delta", "extra"],
         &["add", "net.eth0", "boot"],
         &["add", "/etc/conf.d/local", "default"],
+        // Since 0.64.2 a script outside /etc/init.d may go in boot too.
         &["add", "/etc/conf.d/local", "boot"],
         &["add", "/run/openrc/tmpsvc", "extra"],
         &["add", "/etc/conf.d/gone"],
