@@ -77,6 +77,7 @@ service is running.
 From a running system:
 
 ```sh
+rm /etc/portage/package.mask/openrc               # let Gentoo's C release in again
 emerge -1 --usepkgonly =sys-apps/openrc-0.64.4    # the C version you quickpkg'd; or without --usepkgonly, to build it
 ```
 
@@ -87,6 +88,7 @@ Ctrl-X, then:
 ```sh
 mount -t proc proc /proc
 mount -o remount,rw /
+rm /etc/portage/package.mask/openrc
 emerge -1 --usepkgonly =sys-apps/openrc-0.64.4
 sync
 echo b > /proc/sysrq-trigger     # reboot (no init to ask)
