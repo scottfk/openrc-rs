@@ -4,14 +4,16 @@
 # 20261111 - Build with OPENRC_NAME=OpenRC-rs so banners and --version show the port - Claude - scottfk
 # 20261115 - Fetch from GitHub; the repo moved off Codeberg - Claude - scottfk
 # 20261203 - OpenRC 0.64.4, as Gentoo's sys-apps/openrc-0.64.4 (same packaging, no patches) - Claude - scottfk
+# 20261208 - Pin by masking sys-apps/openrc::gentoo instead of a version - Claude - scottfk
 
 # OpenRC 0.64.4 with its programs and libraries from openrc-rs (a
 # strict-compatibility Rust port, built live from git).  Upstream's
 # release supplies everything else (service scripts, configuration,
 # man pages), built and installed as sys-apps/openrc-0.64.4 does; then
 # openrc-rs's `make install` replaces every program and library, with
-# the same paths.  Pin the release with a package.mask of
-# >sys-apps/openrc-0.64.4_p9999: openrc-rs ports exactly 0.64.4.
+# the same paths.  openrc-rs ports exactly 0.64.4; keep Gentoo's builds
+# out with a package.mask of sys-apps/openrc::gentoo (remove it to go
+# back to C).
 
 EAPI=8
 
@@ -221,5 +223,6 @@ pkg_postinst() {
 
 	elog "OpenRC's programs are now openrc-rs's (${EROOT}/usr/libexec/rc/openrc-rs)."
 	elog "Its known differences from C are in ${EROOT}/usr/share/doc/${PF}/openrc-rs/QUIRKS.md*."
-	elog "To go back, emerge the C release: emerge -1 =sys-apps/openrc-${OPENRC_PV}"
+	elog "To go back, remove any package.mask of sys-apps/openrc::gentoo and"
+	elog "emerge the C release: emerge -1 =sys-apps/openrc-${OPENRC_PV}"
 }
