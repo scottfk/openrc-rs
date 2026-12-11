@@ -5,6 +5,7 @@
 # 20261115 - Fetch from GitHub; the repo moved off Codeberg - Claude - scottfk
 # 20261203 - OpenRC 0.64.4, as Gentoo's sys-apps/openrc-0.64.4 (same packaging, no patches) - Claude - scottfk
 # 20261208 - Pin by masking sys-apps/openrc::gentoo instead of a version - Claude - scottfk
+# 20261211 - Inherit toolchain-funcs explicitly for tc-getCC - Claude - scottfk
 
 # OpenRC 0.64.4 with its programs and libraries from openrc-rs (a
 # strict-compatibility Rust port, built live from git).  Upstream's
@@ -22,7 +23,7 @@ OPENRC_PV="0.64.4"
 CRATES="libc@0.2.191"
 RUST_MIN_VER="1.88.0"
 
-inherit branding cargo eapi9-ver git-r3 meson pam
+inherit branding cargo eapi9-ver git-r3 meson pam toolchain-funcs
 
 DESCRIPTION="OpenRC manages the services, startup and shutdown of a host (openrc-rs programs)"
 HOMEPAGE="https://github.com/scottfk/openrc-rs https://github.com/OpenRC/openrc/"
